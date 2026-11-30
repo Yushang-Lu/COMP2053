@@ -1,145 +1,174 @@
 % !TEX program = xelatex
 % 编译：在本目录执行 bash build.sh；成品输出到 ../report.pdf。
 \documentclass{article}
+\usepackage{lmodern}
 \usepackage[
   paperwidth=595.3bp,
   paperheight=841.9bp,
-  margin=0bp
+  left=85.15bp,right=85.15bp,
+  top=72.24bp,bottom=76.76bp
 ]{geometry}
 \usepackage{fontspec}
+\usepackage{fix-cm}
 \usepackage{xeCJK}
 \usepackage{pdfpages}
 \usepackage{tikz}
+\usepackage{enumitem}
+\usepackage{needspace}
+\usepackage[most]{tcolorbox}
 \pagestyle{empty}
-\setlength{\parindent}{0pt}
 
-% 正文按原模板使用仿宋，页眉使用宋体。
-% 本机优先使用 WPS 字体；其他系统可使用 TeX Live 自带的 Fandol。
-\IfFileExists{/Applications/wpsoffice.app/Contents/Resources/office6/fonts/FangS-SC.ttf}{
-  \setCJKmainfont{FangS-SC.ttf}[
-    Path=/Applications/wpsoffice.app/Contents/Resources/office6/fonts/]
-}{
-  \setCJKmainfont{FandolFang-Regular.otf}
-}
+% 已填写正文与页眉用宋体；模板标题、提示保留仿宋字形。
 \IfFileExists{/Applications/wpsoffice.app/Contents/Resources/office6/fonts/ShuS-SC.ttf}{
-  \newCJKfontfamily\headerfont{ShuS-SC.ttf}[
+  \setCJKmainfont{ShuS-SC.ttf}[
+    Path=/Applications/wpsoffice.app/Contents/Resources/office6/fonts/,
+    AutoFakeBold=2]
+  \setCJKmonofont{ShuS-SC.ttf}[
     Path=/Applications/wpsoffice.app/Contents/Resources/office6/fonts/]
 }{
-  \newCJKfontfamily\headerfont{FandolSong-Regular.otf}
+  \setCJKmainfont{FandolSong-Regular.otf}
+  \setCJKmonofont{FandolSong-Regular.otf}
+}
+\IfFileExists{/Applications/wpsoffice.app/Contents/Resources/office6/fonts/FangS-SC.ttf}{
+  \newCJKfontfamily\templatefont{FangS-SC.ttf}[
+    Path=/Applications/wpsoffice.app/Contents/Resources/office6/fonts/]
+}{
+  \newCJKfontfamily\templatefont{FandolFang-Regular.otf}
 }
 \IfFontExistsTF{Times New Roman}{
   \setmainfont{Times New Roman}
 }{
   \setmainfont{texgyretermes-regular.otf}
 }
-\xeCJKsetup{PunctStyle=plain, CJKglue=\hskip 0pt, CJKecglue=\hskip 0pt}
+\xeCJKsetup{
+  PunctStyle=plain,
+  CJKglue=\hskip 0pt plus 0.08em,
+  CJKecglue=\hskip 0.15em plus 0.05em
+}
+\setlength{\parindent}{2em}
+\setlength{\parskip}{6bp}
+\raggedbottom
 
-% 所有坐标单位为 PDF 的 bp，原点是页面左上角。
-% 固定坐标保留原模板的边框、分页和留白；删字后不压缩表格。
-\newcommand{\TemplateText}[4]{%
-  \node[anchor=base west, inner sep=0pt, outer sep=0pt]
-    at (#1,#2) {\fontsize{#3bp}{#3bp}\selectfont #4};%
+% 正文沿模板的同一列连续排版；只有纸张放不下时才自然续页。
+% 每个单元格都可跨页；仅用户指定的“仿真调试”在章节前另起一页。
+\newtcolorbox{reportsection}[1]{
+  enhanced,
+  breakable,
+  skin first=enhanced,skin middle=enhanced,skin last=enhanced,
+  overlay={%
+    \draw[line width=.48bp] (interior.north west) -- (interior.north east);
+    \draw[line width=.48bp] (frame.south west) -- (frame.south east);
+  },
+  sharp corners,
+  boxrule=.48bp,
+  colback=white,colframe=black,
+  colbacktitle=white,coltitle=black,
+  width=\textwidth,
+  boxsep=0bp,
+  left=10.45bp,right=10.45bp,
+  top=8bp,bottom=10bp,
+  toptitle=7bp,bottomtitle=7bp,
+  titlerule=.48bp,
+  title={#1},
+  center title,
+  fonttitle=\templatefont\fontsize{14.05bp}{18bp}\selectfont,
+  fontupper=\fontsize{12bp}{18bp}\selectfont,
+  before upper={\setlength{\parindent}{2em}\setlength{\parskip}{6bp}},
+  before skip=0bp,
+  after skip=-.48bp,
+  pad at break*=8bp
 }
-\newcommand{\TemplateHeading}[3]{%
-  \TemplateText{#1}{#2}{14.05}{#3}%
-}
-\newcommand{\TemplateRule}[1]{%
-  \draw[line width=0.48bp] (84.91,#1) -- (510.39,#1);%
-}
-\newcommand{\TemplateSides}[1]{%
-  \draw[line width=0.48bp] (85.15,72.0) -- (85.15,#1);
-  \draw[line width=0.48bp] (510.15,72.0) -- (510.15,#1);%
-}
-\newenvironment{templatepage}{%
-  \clearpage
-  \null
-  \begin{tikzpicture}[
-    remember picture, overlay,
-    shift={(current page.north west)},
-    x=1bp, y=-1bp
-  ]
-    \TemplateText{397.44}{51.29}{9}{\headerfont《数字逻辑设计》实验报告}
-    \fill (89.85,55.25) rectangle (505.45,55.97);
-}{%
-  \end{tikzpicture}
-  \par
+\newcommand{\TemplatePrompt}[1]{%
+  \noindent{\templatefont #1}\par\vspace{8bp}%
 }
 
-% 填写正文时可用此命令，在指定区域放入自动换行的文字。
-% 参数依次为：左边距、顶部坐标、宽度、内容。单位均为 bp。
-% 示例：\ReportContent{90.6}{123}{414}{这里填写功能描述。}
-% 该命令不会自动扩展表格；长报告可自行调整边框坐标或新增页。
-\newcommand{\ReportContent}[4]{%
-  \node[
-    anchor=north west, inner sep=0pt, outer sep=0pt,
-    text width=#3bp, align=justify
-  ] at (#1,#2) {\fontsize{12bp}{18bp}\selectfont #4};%
+% 模块设计：代码与说明并排；每个完整代码块自然移到能容纳它的位置。
+% 不使用浮动体或手工分页，所有图文均处于可跨页的模板表格内。
+\newcommand{\signal}[1]{{\ttfamily\detokenize{#1}}}
+\newcommand{\ModuleHeading}[1]{%
+  \par\addvspace{7bp}\Needspace{70bp}%
+  \noindent\textbf{#1}\par\nopagebreak[4]\vspace{3bp}%
+}
+\newcommand{\ModuleCaption}[1]{%
+  \par\vspace{5bp}{\centering\fontsize{10bp}{14bp}\selectfont #1\par}%
+}
+\newcommand{\CodeExplanation}[3]{%
+  \par\noindent\begin{minipage}{\linewidth}
+    \begin{minipage}[t]{.72\linewidth}
+      \vspace{0pt}\includegraphics[width=\linewidth]{#1}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{.25\linewidth}
+      \vspace{0pt}\fontsize{10bp}{14bp}\selectfont\raggedright
+      \setlength{\parindent}{0pt}\setlength{\parskip}{7bp}%
+      #3\par
+    \end{minipage}
+    \ModuleCaption{#2}
+  \end{minipage}\par\vspace{8bp}%
+}
+\newcommand{\ModuleFigure}[3][1]{%
+  \par\noindent\begin{minipage}{\linewidth}
+    \centering\begin{minipage}{#1\linewidth}
+      #2
+    \end{minipage}
+    \ModuleCaption{#3}
+  \end{minipage}\par\vspace{5bp}%
+}
+
+% 封面自身带页眉；从正文起，页眉沿用模板的位置和横线。
+\AddToHook{shipout/foreground}{%
+  \ifnum\value{page}>1
+    \begin{tikzpicture}[
+      remember picture,overlay,
+      shift={(current page.north west)},x=1bp,y=-1bp
+    ]
+      \node[anchor=base east,inner sep=0pt,outer sep=0pt,
+        font=\fontsize{9bp}{11bp}\selectfont]
+        at (505.45,51.29) {《数字逻辑设计》实验报告};
+      \fill (89.85,55.25) rectangle (505.45,55.97);
+    \end{tikzpicture}%
+  \fi
 }
 
 \begin{document}
 
-% 封面是原 PDF 第 1 页的矢量副本，不重排、不截图、不改写。
-% 原 PDF 第 2 页不纳入报告。
-\includepdf[pages=1, fitpaper=true, noautoscale=true, pagecommand={}]{assets/cover.pdf}
+% 封面保留原 PDF 第 1 页；原第 2 页不纳入报告。
+\includepdf[pages=1,fitpaper=true,noautoscale=true,pagecommand={}]{assets/cover.pdf}
 
-% 原模板第 3 页：只保留黑色标题、黑色说明和表格线。
-\begin{templatepage}
-  \TemplateRule{72.24}
-  \TemplateRule{103.94}
-  \TemplateRule{217.24}
-  \TemplateRule{248.94}
-  \TemplateRule{577.04}
-  \TemplateRule{608.74}
-  \TemplateRule{765.14}
-  \TemplateSides{764.90}
-
-  \TemplateHeading{248.64}{93.17}{设计的功能描述}
-  \TemplateText{90.60}{116.33}{12}{概述基本功能}
-  % 在此填写功能描述。
-
-  \TemplateHeading{269.64}{238.13}{系统设计}
-  \TemplateText{90.60}{261.29}{12}{用硬件框图描述系统主要功能及各模块之间的相互关系}
-  % 在此放置自己的系统框图与说明。
-
-  \TemplateHeading{248.64}{597.89}{模块设计与实现}
-  \TemplateText{90.60}{621.169}{12}{各子模块设计思路及实现}
-  % 在此填写模块设计，下一页顶部保留原模板的续写区域。
-\end{templatepage}
-
-% 原模板第 4 页。
-\begin{templatepage}
-  \TemplateRule{72.24}
-  \TemplateRule{244.34}
-  \TemplateRule{279.64}
-  \TemplateRule{420.54}
-  \TemplateRule{455.84}
-  \TemplateRule{737.04}
-  \TemplateSides{736.80}
-
-  % 顶部空白区域延续上一页的“模块设计与实现”。
-
-  \TemplateHeading{269.64}{265.25}{仿真调试}
-  \TemplateText{90.60}{292.009}{12}{仿真波形截图及仿真分析}
-  % 在此填写仿真调试内容。
-
-  \TemplateHeading{158.159}{441.409}{设计过程中遇到的问题及解决方法、Lint 分析}
-  % 在此填写问题、解决方法和 Lint 分析。
-\end{templatepage}
-
-% 原模板第 5 页。
-\begin{templatepage}
-  \TemplateRule{72.24}
-  \TemplateRule{107.54}
-  \TemplateRule{295.24}
-  \TemplateRule{330.54}
-  \TemplateRule{449.14}
-  \TemplateSides{448.90}
-
-  \TemplateHeading{246.48}{93.05}{AI 工具使用总结}
-  % 在此填写 AI 工具使用总结。
-
-  \TemplateHeading{255.60}{316.13}{课程设计总结}
-  % 在此填写课程设计总结。
-\end{templatepage}
+\begin{reportsection}{设计的功能描述}
+  \TemplatePrompt{概述基本功能}
+  \input{sections/function-overview.tex}
+\end{reportsection}
+\begin{reportsection}{系统设计}
+  \TemplatePrompt{用硬件框图描述系统主要功能及各模块之间的相互关系}
+  % 图与图题作为一个整体，等比缩放到表格正文宽度。
+  \noindent\begin{minipage}{\linewidth}
+    \centering
+    \includegraphics[page=1,width=\linewidth]{../diagrams.pdf}\par
+    \vspace{4bp}
+    {\fontsize{11bp}{15bp}\selectfont 图 1\quad 系统硬件框图\par}
+  \end{minipage}\par
+  \vspace{8bp}
+  \input{sections/system-design.tex}
+\end{reportsection}
+\begin{reportsection}{模块设计与实现}
+  \TemplatePrompt{各子模块设计思路及实现}
+  \input{sections/module-design.tex}
+\end{reportsection}
+% 用户要求本节另起一页，避免标题落在上一页末尾。
+\clearpage
+\begin{reportsection}{仿真调试}
+  \TemplatePrompt{仿真波形截图及仿真分析}
+  \input{sections/simulation.tex}
+\end{reportsection}
+\begin{reportsection}{设计过程中遇到的问题及解决方法、Lint 分析}
+  \input{sections/lint-analysis.tex}
+  \input{sections/debugging.tex}
+\end{reportsection}
+\begin{reportsection}{AI 工具使用总结}
+  \input{sections/ai-usage.tex}
+\end{reportsection}
+\begin{reportsection}{课程设计总结}
+  \input{sections/course-summary.tex}
+\end{reportsection}
 
 \end{document}

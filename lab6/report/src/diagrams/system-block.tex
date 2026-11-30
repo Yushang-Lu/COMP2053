@@ -1,0 +1,107 @@
+% 根据 top.v 与 top_rtl.png 绘制；坐标单位 mm，纵轴朝下。
+% 大方框表示模块；细花括号表示总线拼接，不代表额外模块。
+% 同名 clk、rst 短线属于各模块共享的时钟、复位网络。
+\begin{tikzpicture}[
+  x=1mm,y=-1mm,
+  hwblock/.style={draw,line width=.8pt,fill=black!3,
+    inner sep=0pt,align=center,font=\sffamily\fontsize{14}{17}\selectfont},
+  hwwire/.style={-{Stealth[length=2.5mm,width=1.9mm]},line width=.8pt},
+  hwlabel/.style={inner sep=0pt,outer sep=0pt,
+    font=\sffamily\fontsize{12}{14}\selectfont},
+  hwbus/.style={line width=.8pt}
+]
+  % 总线位宽：线上斜杠，数字置于斜杠下方，信号名另置于线上方。
+  \newcommand{\hwbusmark}[3]{%
+    \draw[hwbus] (#1-1.7,#2+2.1) -- (#1+1.7,#2-2.1);
+    \node[hwlabel,anchor=north] at (#1,#2+2.8) {#3};%
+  }
+  % 两个输入分量由花括号合为一个总线，输出从括号中点引出。
+  \newcommand{\hwconcat}[2]{%
+    \draw[hwbus]
+      (#1-1.5,#2-10)
+      .. controls (#1,#2-10) and (#1,#2-9.5) .. (#1,#2-7)
+      -- (#1,#2-3)
+      .. controls (#1,#2-1) and (#1+.8,#2) .. (#1+2,#2)
+      .. controls (#1+.8,#2) and (#1,#2+1) .. (#1,#2+3)
+      -- (#1,#2+7)
+      .. controls (#1,#2+9.5) and (#1,#2+10) .. (#1-1.5,#2+10);
+  }
+
+  \draw[line width=.9pt] (14,15) rectangle (318,225);
+  \node[hwlabel,font=\sffamily\fontsize{15}{18}\selectfont] at (166,232) {top};
+
+  % 上排：按键、发送控制、UART 发送。
+  \node[hwblock,minimum width=50mm,minimum height=49mm] at (64,66.5) {key\_press};
+  \node[hwblock,minimum width=58mm,minimum height=49mm] at (169,66.5) {message\_sender};
+  \node[hwblock,minimum width=50mm,minimum height=49mm] at (277,66.5) {uart\_send};
+  % 下排：UART 接收、接收显示缓存、数码管扫描。
+  \node[hwblock,minimum width=50mm,minimum height=78mm] at (64,166) {uart\_recv};
+  \node[hwblock,minimum width=58mm,minimum height=78mm] at (169,166) {receive\_display};
+  \node[hwblock,minimum width=50mm,minimum height=78mm] at (277,166) {segment\_scan};
+
+  % 每个模块的公共时钟和复位输入，采用模板示例中的同名短线画法。
+  \foreach \x in {39,140,252} {
+    \draw[hwwire] (\x-15,49) -- (\x,49);
+    \node[hwlabel,anchor=south] at (\x-9,47.5) {clk};
+    \draw[hwwire] (\x-15,60) -- (\x,60);
+    \node[hwlabel,anchor=south] at (\x-9,58.5) {rst};
+    \draw[hwwire] (\x-15,132) -- (\x,132);
+    \node[hwlabel,anchor=south] at (\x-9,130.5) {clk};
+    \draw[hwwire] (\x-15,142) -- (\x,142);
+    \node[hwlabel,anchor=south] at (\x-9,140.5) {rst};
+  }
+
+  \draw[hwwire] (0,76) -- (39,76);
+  \node[hwlabel,anchor=south] at (26,74.5) {button\_s2};
+  \draw[hwwire] (89,76) -- (140,76);
+  \node[hwlabel,anchor=south] at (114.5,74.5) {send\_press};
+
+  \draw[hwwire] (198,70) -- (252,70);
+  \node[hwlabel,anchor=south] at (223,66.5) {send\_data};
+  \hwbusmark{239}{70}{8}
+  \draw[hwwire] (198,84) -- (252,84);
+  \node[hwlabel,anchor=south] at (225,82.5) {send\_valid};
+  \draw[hwwire] (277,42) -- (277,26) -- (169,26) -- (169,42);
+  \node[hwlabel,anchor=south] at (223,24.5) {send\_done};
+  \draw[hwwire] (302,76) -- (347,76);
+  \node[hwlabel,anchor=south] at (329,74.5) {uart\_tx};
+
+  \draw[hwwire] (0,175) -- (39,175);
+  \node[hwlabel,anchor=south] at (26,173.5) {uart\_rx};
+  \draw[hwwire] (89,163) -- (140,163);
+  \node[hwlabel,anchor=south] at (113,159.5) {recv\_data};
+  \hwbusmark{128}{163}{8}
+  \draw[hwwire] (89,181) -- (140,181);
+  \node[hwlabel,anchor=south] at (114.5,179.5) {recv\_valid};
+
+  % display = {send_count, recv_digits}，8 + 24 = 32 位。
+  \draw[hwwire] (169,91) -- (169,109) -- (211,109) -- (211,151) -- (225,151);
+  \node[hwlabel,anchor=south] at (190,105.5) {send\_count};
+  \hwbusmark{199}{109}{8}
+  \draw[hwwire] (198,163) -- (225,163);
+  \node[hwlabel,anchor=south] at (211,159.5) {recv\_digits};
+  \hwbusmark{214}{163}{24}
+  \hwconcat{225}{157}
+  \draw[hwwire] (227,157) -- (252,157);
+  \node[hwlabel,anchor=south] at (239.5,153.5) {display};
+  \hwbusmark{241}{157}{32}
+
+  % digit_enable = {2'b11, recv_enable}，2 + 6 = 8 位。
+  \draw[hwwire] (205,183) -- (225,183);
+  \node[hwlabel,anchor=south] at (213,179.5) {2\textquotesingle b11};
+  \hwbusmark{218}{183}{2}
+  \draw[hwwire] (198,199) -- (225,199);
+  \node[hwlabel,anchor=south] at (211,195.5) {recv\_enable};
+  \hwbusmark{214}{199}{6}
+  \hwconcat{225}{191}
+  \draw[hwwire] (227,191) -- (252,191);
+  \node[hwlabel,anchor=south] at (239.5,187.5) {digit\_enable};
+  \hwbusmark{241}{191}{8}
+
+  % 数码管位选及两组段选输出。
+  \foreach \y/\name in {153/led\_cx,169/led\_cx1,185/led\_en} {
+    \draw[hwwire] (302,\y) -- (347,\y);
+    \node[hwlabel,anchor=south] at (329,\y-3.5) {\name};
+    \hwbusmark{312}{\y}{8}
+  }
+\end{tikzpicture}

@@ -1,0 +1,45 @@
+% 避免段落只有第一行或最后一行单独落在另一页。
+\clubpenalty=10000
+\widowpenalty=10000
+\ModuleHeading{1．UART 接收功能仿真}
+
+\ModuleFigure[.93]{\includegraphics[width=\linewidth]{../images/tcl_console.png}}
+  {图 15\quad UART 接收测试的 Tcl Console 结果}
+
+接收仿真以 \signal{uart_recv_tb} 为顶层，时钟周期为 10 ns，波特率为 9600，分频计数为 10416。因此每个串行位持续约 104.16~$\mu$s，一帧包含起始位、八个数据位和停止位，持续约 1.0416 ms。
+
+测试依次发送 0x55、0xA3、0x0F、0xF0、0x33、0xCC、0xFF、0x00、0x5A 和 0xA5，并在 \signal{valid} 有效时比较接收数据。图 15 中十组用例均输出 success，最后显示“All test cases passed.”，说明本次十组字节接收结果均与测试输入一致。测试数据包含交替位、连续高低位、全 1 和全 0 等情况。
+
+\ModuleFigure{%
+  \includegraphics[width=\linewidth]{../images/simulation/receive-frame-a.png}\par
+  \vspace{8bp}
+  \includegraphics[width=\linewidth]{../images/simulation/receive-frame-b.png}}
+  {图 16\quad 0x55 完整接收帧（上：前半段；下：后半段，时间轴连续）}
+
+图 16 截取第一组数据 0x55 的接收过程，并按时间分为前后两段显示。输入先拉低形成起始位，随后按低位在先的顺序传输 1、0、1、0、1、0、1、0，最后进入高电平停止位。同步后的 \signal{din_sync1} 跟随输入变化，\signal{bit_index} 在数据接收阶段依次经过 0 至 7。
+
+图中次态 \signal{next_state} 位于现态 \signal{current_state} 上方，编码 01、10、11 分别对应 START、DATA 和 STOP，接收阶段与状态图一致。数据位在中点写入缓存，\signal{data_reg} 随有效采样由 00 逐步变为 01、05、15，最终得到 55；值为 0 的数据位写入时，缓存数值不一定变化。最后输出 \signal{data} 更新为 55，与本帧输入相符。
+
+\ModuleFigure[.96]{\includegraphics[width=\linewidth]{../images/simulation/receive-valid-detail.png}}
+  {图 17\quad 接收有效脉冲与数据更新的局部放大波形}
+
+图 17 显示，在约 989635 ns 时，\signal{valid} 拉高，\signal{data} 同时由 00 更新为 55；约 989645 ns 时，\signal{valid} 恢复为低。脉冲宽度为 10 ns，正好等于一个系统时钟周期，随后输出数据保持为 55。该局部波形验证了接收结果通过单周期有效信号提交的时序。
+
+\ModuleHeading{2．组别与学号发送功能仿真}
+
+\ModuleFigure{%
+  \includegraphics[width=\linewidth]{../images/simulation/send-message-a.png}\par
+  \vspace{8bp}
+  \includegraphics[width=\linewidth]{../images/simulation/send-message-b.png}}
+  {图 18\quad “05+2025310599”发送波形（上：前半段；下：后半段，ASCII 显示）}
+
+顶层仿真使用 \signal{top_tb}，时钟周期仍为 10 ns。为缩短仿真时间，将每位周期设为 16 拍、字符起始间隔设为 320 拍，按键消抖和数码管扫描参数均设为 4 拍。因此图中的位宽为 160 ns，字符起始间隔为 3.2~$\mu$s，属于加速功能仿真；实际设计使用的 9600 波特率及默认消抖、扫描参数保持不变。
+
+图 18 中，按键请求经处理后产生 \signal{send_press}，发送控制模块依次给出字符数据与 \signal{send_valid} 脉冲。\signal{send_data} 按 ASCII 显示，可读出完整字符串“05+2025310599”。每个字节送入发送模块后，\signal{uart_tx} 输出相应串行帧；测试平台从串行输出采样重组得到的 \signal{received_byte} 显示相同的字符顺序，并相对送入发送器的数据有所滞后。
+
+该图截取连续测试中的一轮发送，\signal{send_count} 从 39 增至 52，累计增加 13，与两位组别、一个加号和十位学号的字符总数一致。计数在 \signal{send_done} 指示字符发送完成后增加，其中 39 到 40 的变化也体现了个位满九向十位进位的 BCD 计数方式。
+
+\ModuleFigure[.96]{\includegraphics[width=\linewidth]{../images/simulation/send-tail-detail.png}}
+  {图 19\quad 字符串末尾两个“9”的发送与完成计数局部波形}
+
+字符串末尾的两个字符均为“9”，因此 \signal{send_data} 在这两个字符之间保持同一个 ASCII 值，不能仅凭数据轨道上的一次“9”判断发送次数。图 19 中对应两次 \signal{send_valid} 脉冲及两帧串行输出，随后出现两次 \signal{send_done}，计数由 50 依次变为 51、52，说明两个相同字符分别完成了发送。

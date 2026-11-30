@@ -12,6 +12,11 @@ if ! command -v xelatex >/dev/null 2>&1; then
 fi
 
 mkdir -p .build
+# 先更新引用的矢量框图，确保报告与绘图源码一致。
+if ! bash diagrams/build.sh > .build/diagrams-build.log 2>&1; then
+  cat .build/diagrams-build.log >&2
+  exit 1
+fi
 for pass in 1 2; do
   if ! xelatex -no-shell-escape -interaction=nonstopmode -halt-on-error \
     -output-directory=.build main.tex > ".build/pass-${pass}.log" 2>&1; then

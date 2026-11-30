@@ -1,0 +1,31 @@
+% !TEX program = xelatex
+\documentclass[tikz,border=8pt,multi=tikzpicture]{standalone}
+\usepackage{fontspec}
+\usepackage{xeCJK}
+\usepackage{fix-cm}
+\usetikzlibrary{arrows.meta,calc,positioning}
+\IfFileExists{/Applications/wpsoffice.app/Contents/Resources/office6/fonts/ShuS-SC.ttf}{
+  \setCJKmainfont{ShuS-SC.ttf}[Path=/Applications/wpsoffice.app/Contents/Resources/office6/fonts/]
+  \setCJKsansfont{ShuS-SC.ttf}[Path=/Applications/wpsoffice.app/Contents/Resources/office6/fonts/]
+  \setCJKmonofont{ShuS-SC.ttf}[Path=/Applications/wpsoffice.app/Contents/Resources/office6/fonts/]
+}{
+  \setCJKmainfont{FandolSong-Regular.otf}
+  \setCJKsansfont{FandolSong-Regular.otf}
+  \setCJKmonofont{FandolSong-Regular.otf}
+}
+\setmainfont{texgyretermes-regular.otf}
+\setsansfont{texgyreheros-regular.otf}
+\setmonofont{lmmono10-regular.otf}
+\xeCJKsetup{PunctStyle=plain}
+\newcommand{\sig}[1]{\texttt{#1}}
+\tikzset{
+  wire/.style={-{Stealth[length=2.1mm,width=1.6mm]},line width=.65pt},
+  signal/.style={font=\fontsize{9.4}{11.5}\selectfont,fill=white,inner sep=1.2pt,align=center},
+  block/.style={draw,line width=.7pt,fill=white,minimum width=46mm,minimum height=27mm,align=center,font=\fontsize{10.8}{14}\selectfont},
+  state/.style={circle,draw,line width=.8pt,fill=white,minimum size=31mm,inner sep=0pt,align=center,font=\fontsize{12}{15}\selectfont},
+  note/.style={align=left,font=\fontsize{10.5}{14}\selectfont,inner sep=0pt}
+}
+\begin{document}
+\input{system-block.tex}
+\input{recv-fsm.tex}
+\end{document}

@@ -1,0 +1,41 @@
+% 状态与转移条件对应 uart_recv.v；未画出的条件保持当前状态。
+% 采样、输出、状态编码等细节放在报告正文，不放入状态图。
+\begin{tikzpicture}[
+  x=1mm,y=-1mm,
+  fsmstate/.style={
+    draw,line width=.8pt,fill=black!3,
+    minimum width=38mm,minimum height=18mm,
+    inner sep=0pt,
+    font=\sffamily\fontsize{14}{17}\selectfont
+  },
+  fsmedge/.style={
+    -{Stealth[length=2.5mm,width=1.9mm]},line width=.8pt
+  },
+  fsmlabel/.style={
+    inner sep=0pt,outer sep=0pt,
+    font=\sffamily\fontsize{12}{14}\selectfont
+  }
+]
+  \node[fsmstate] (idle) at (38,36) {IDLE};
+  \node[fsmstate] (start) at (146,36) {START};
+  \node[fsmstate] (data) at (146,105) {DATA};
+  \node[fsmstate] (stop) at (38,105) {STOP};
+
+  \draw[fsmedge] (-5,36) -- (idle.west);
+  \node[fsmlabel,anchor=south] at (7,33.5) {rst = 1};
+
+  \draw[fsmedge] (idle.east) -- (start.west);
+  \node[fsmlabel,anchor=south] at (92,33.5) {!din\_sync1};
+
+  \draw[fsmedge] (start.north) -- (146,10) -- (38,10) -- (idle.north);
+  \node[fsmlabel,anchor=south] at (92,7.5) {cnt\_half \&\& din\_sync1};
+
+  \draw[fsmedge] (start.south) -- (data.north);
+  \node[fsmlabel,anchor=west] at (149,70.5) {cnt\_end};
+
+  \draw[fsmedge] (data.west) -- (stop.east);
+  \node[fsmlabel,anchor=south] at (92,102.5) {cnt\_end \&\& bit\_index == 7};
+
+  \draw[fsmedge] (stop.north) -- (idle.south);
+  \node[fsmlabel,anchor=east] at (35,70.5) {cnt\_end};
+\end{tikzpicture}

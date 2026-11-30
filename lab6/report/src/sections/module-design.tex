@@ -1,0 +1,136 @@
+\ModuleHeading{1．关键功能的设计与实现}
+\ModuleHeading{1.1\quad UART 接收模块}
+
+\CodeExplanation{../images/module-design/uart-interface.png}
+  {图 2(a)\quad uart\_recv.v：接口与状态定义（第 1--16 行）}{%
+  模块接收串行输入 \signal{din}，输出八位数据 \signal{data} 和有效信号 \signal{valid}。
+
+  在 100 MHz 时钟下，\signal{BIT_CYCLES} 取 10416，对应约 9600 bit/s。每帧含一个起始位、八个数据位和一个停止位，无校验位。
+
+  四个状态依次表示空闲、起始位确认、数据接收和停止位检查。}
+
+\CodeExplanation{../images/module-design/uart-sync.png}
+  {图 2(b)\quad uart\_recv.v：计时条件与输入同步（第 18--39 行）}{%
+  \signal{din_sync0}、\signal{din_sync1} 构成两级同步寄存器，降低异步串口输入引起的亚稳态传播风险。后续逻辑使用第二级输出。
+
+  \signal{bit_count} 记录位内时钟数；\signal{cnt_half} 表示位中点，\signal{cnt_end} 表示位结束。
+
+  \signal{bit_index} 选择当前数据位，\signal{data_reg} 保存已采样的数据。复位时同步寄存器置高，与串口空闲电平一致。}
+
+\CodeExplanation{../images/module-design/uart-state.png}
+  {图 2(c)\quad uart\_recv.v：状态寄存器与转移逻辑（第 41--62 行）}{%
+  状态寄存器在时钟上升沿更新；高有效异步复位使现态回到 \signal{IDLE}。
+
+  组合逻辑先令次态等于现态，仅在转移条件满足时修改次态，因此其余情况保持状态。
+
+  空闲时检测到低电平进入 \signal{START}；起始位中点若已回高，则判为无效起始并返回空闲。其余转移见图 3。}
+
+\CodeExplanation{../images/module-design/uart-counter.png}
+  {图 2(d)\quad uart\_recv.v：位内计时（第 64--73 行）}{%
+  空闲且输入为高时计数清零；检测到低电平时从 1 开始计时，将检测起始位的这一拍计入位周期。
+
+  非空闲期间逐拍累加，位结束时清零。所有位共用同一个计数器，统一产生中点和结束条件。}
+
+\CodeExplanation{../images/module-design/uart-sampling.png}
+  {图 2(e)\quad uart\_recv.v：位索引与数据采样（第 75--89 行）}{%
+  非数据状态时，位索引清零。进入 \signal{DATA} 后，每个位结束时索引加一。
+
+  在每个数据位的中点，把同步后的输入写入 \signal{data_reg} 对应位。索引从 0 到 7，实现低位先接收，避免在位边沿附近采样。}
+
+\CodeExplanation{../images/module-design/uart-output.png}
+  {图 2(f)\quad uart\_recv.v：接收结果输出（第 91--104 行）}{%
+  每拍先将 \signal{valid} 清零。只有处于 \signal{STOP}、到达位中点且输入为高时，才更新 \signal{data} 并置位 \signal{valid}。
+
+  因而有效信号只持续一个时钟周期；停止位中点为低时，不提交本帧数据。无有效输出时，\signal{data} 保持原值。}
+
+\ModuleFigure[.94]{\includegraphics[page=2,width=\linewidth]{../diagrams.pdf}}
+  {图 3\quad UART 接收状态转移图}
+
+复位后进入 IDLE。检测到低电平后进入 START，并在起始位中点再次检查输入；若输入为高，则放弃此次接收。有效起始位结束后进入 DATA，每个位中点采样一次，在第八个数据位结束时进入 STOP。停止位结束后返回 IDLE，准备接收下一帧。图中未画出的条件均保持当前状态。
+
+\ModuleHeading{1.2\quad 最近六个字符的保存与显示}
+
+\CodeExplanation{../images/module-design/receive-update.png}
+  {图 4\quad receive\_display.v：显示内容与使能更新（第 29--39 行）}{%
+  仅在 \signal{valid} 与 \signal{accepted} 同时为高时更新显示。
+
+  原有低五位字符向高位移动，新字符写入最低位，最早的第六个字符被移出。
+
+  六位显示使能同步移位并在最低位补 1；复位时全部清零，因此没有收到字符的位置保持熄灭。}
+
+\CodeExplanation{../images/module-design/segment-blanking.png}
+  {图 5\quad segment\_scan.v：位使能与高位熄灭（第 54--65 行）}{%
+  扫描逻辑先将位选和两组段选全部置零。只有当前扫描位使能有效且未复位时，才点亮该位。
+
+  下四位使用 \signal{led_cx}，上四位使用 \signal{led_cx1}。未使能位不会点亮，避免将空位显示成数字 0。}
+
+每个字符以四位二进制数保存，\signal{digits} 的 24 位对应六个显示位置。每次更新将原低 20 位与新字符拼接，因而始终保留最近六个可显示字符。\signal{digit_enable} 从全零开始依次变为 000001、000011、000111，直到 111111；使能位与字符位置同步移动，实现不足六位时高位不显示。超过六个后，使能保持全开，只更新显示内容。
+
+\ModuleHeading{1.3\quad 接收字符的编码处理}
+
+\CodeExplanation{../images/module-design/receive-decode.png}
+  {图 6\quad receive\_display.v：ASCII 字符识别与转换（第 1--27 行）}{%
+  \signal{data} 保存串口收到的 ASCII 码；\signal{hex_digit} 是供数码管显示的四位数值。
+
+  对于字符 0--9，取 ASCII 码的低四位。对于 A--F 和 a--f，取低四位后加 9，得到十六进制 A--F。
+
+  其他字符令 \signal{accepted} 为 0，从而阻止图 4 中的显示更新。此时不会移入一个 0，也不会增加已显示的字符位数。}
+
+\CodeExplanation{../images/module-design/segment-decode.png}
+  {图 7\quad segment\_scan.v：显示数据选择与段码译码（第 31--52 行）}{%
+  根据扫描索引，从 32 位显示总线中选取对应的四位数值，再通过 \signal{case} 查表得到八位段码。
+
+  例如数值 0 对应 \signal{8'hfc}，A 对应 \signal{8'hee}。表中覆盖十六进制 0--F，各数值通过对应笔段组合显示。}
+
+串口字符、四位数值和段码分两步转换。例如，字符“5”的 ASCII 码为 0x35，转换后为 0x5，再译成段码 0xB6；字符“A”和“a”的 ASCII 码分别为 0x41 和 0x61，均转换为 0xA，再译成段码 0xEE。因此大小写字母得到相同的显示结果。对于“+”、空格及换行等非十六进制字符，接收模块仍可给出有效字节，但显示模块不接受该字符，显示内容和使能位保持不变。
+
+\ModuleHeading{1.4\quad 发送字符数计数}
+
+\CodeExplanation{../images/code/send-count.png}
+  {图 8\quad message\_sender.v：两位 BCD 字符计数（第 57--68 行）}{%
+  每次 \signal{done} 有效时，发送字符数加一。低四位保存个位，高四位保存十位。
+
+  个位未到 9 时直接加一；个位到 9 时清零并向十位进位；计数到 99 后回到 00。复位同样清零。}
+
+\CodeExplanation{../images/module-design/top-connections-detail.png}
+  {图 9\quad top.v：完成信号连接与显示拼接（第 48--49、55--56、67--70 行）}{%
+  \signal{uart_send} 的完成输出经 \signal{send_done} 接入 \signal{message_sender}，驱动图 8 的计数。
+
+  计数值放在显示总线高八位，接收内容占低 24 位。高两位使能固定为 1，低六位由接收显示模块控制。}
+
+计数对象是\textbf{已经发送完成的字符}，每个字符完成后才计数一次。一次完整发送“05+2025310599”包含 13 个字符，因此在没有中途复位的情况下应累计增加 13。采用 BCD 保存个位和十位，可将两个四位数直接交给数码管译码，不需要再做除以 10 和取余运算。
+
+\ModuleHeading{2．顶层模块 RTL 分析图}
+
+\ModuleFigure{\includegraphics[width=\linewidth]{../images/module-design/top-rtl-detail.png}}
+  {图 10\quad 顶层模块 RTL 分析图}
+
+顶层 RTL 图包含按键处理、消息发送、串口发送、串口接收、接收显示和数码管扫描六个子模块，与系统硬件框图对应。发送通路中，按键脉冲触发消息控制模块，字节数据与有效信号送入串口发送模块；每个字符的完成信号返回消息控制模块，用于字符计数，并在最后一个字符完成后结束本次发送。
+
+接收通路将串行输入转换为字节数据，再交给接收显示模块完成字符转换与六位显示内容更新。顶层将八位发送计数与 24 位接收显示数据拼成 32 位显示总线，将固定开启的高两位使能与六位接收使能拼成八位使能总线，最后由数码管扫描模块统一驱动输出。
+
+\ModuleHeading{3．UART 接收模块 RTL 分析图}
+
+\ModuleFigure{\includegraphics[width=\linewidth]{../images/module-design/uart-rtl-overview.png}}
+  {图 11\quad uart\_recv 整体 RTL 图：A 状态寄存器，B 转移逻辑，C 输出相关逻辑}
+
+图 11 用于定位模块内部结构，具体信号与器件连接见后续局部放大图。输入同步寄存器位于左侧，位计数和位索引逻辑提供接收时序条件，中部的状态逻辑控制接收阶段，右侧完成数据缓存与结果输出。
+
+\ModuleFigure[.96]{\includegraphics[width=\linewidth]{../images/module-design/uart-rtl-state.png}}
+  {图 12\quad 状态寄存器与转移逻辑局部图：A 状态寄存器，B 次态选择逻辑}
+
+红框 A 中的 \signal{current_state_reg[1:0]} 是两位状态寄存器，对应图 2(c) 的第一个时序块。它在时钟上升沿接收次态，并通过异步清零端在复位时回到编码为 00 的 IDLE。
+
+红框 B 中的 \signal{next_state} 相关多路选择器属于转移逻辑，对应组合逻辑中的 \signal{case} 和条件判断。该局部图显示了次态选择器；整体图中的比较与门电路还将当前状态、同步输入、位结束条件和位索引等组合成选择条件。次态送至状态寄存器，现态输出再反馈参与条件判断，构成状态控制回路。
+
+\ModuleFigure{\includegraphics[width=\linewidth]{../images/module-design/uart-rtl-output-control.png}}
+  {图 13\quad 输出控制条件局部图（红框 C1）}
+
+红框 C1 标出了 \signal{valid2_i}、\signal{valid1_i} 和 \signal{valid0_i} 所在的比较、与运算逻辑。这些电路逐级组合“现态为 STOP”“到达位中点”“同步输入为高”三个条件，对应图 2(f) 中的输出判断。只有三个条件同时成立，才允许本帧数据提交并产生有效脉冲。
+
+\ModuleFigure[.95]{\includegraphics[width=\linewidth]{../images/module-design/uart-rtl-output-registers.png}}
+  {图 14\quad 数据缓存与输出寄存器局部图（红框 C2 为输出寄存器）}
+
+图 14 中的两组八位寄存器承担不同功能。左侧的 \signal{data_reg_reg[7:0]} 对应代码中的内部接收缓存 \signal{data_reg}，在 DATA 状态逐位保存采样值。红框 C2 中的 \signal{data_reg[7:0]} 对应模块输出 \signal{data}，满足停止位检查条件时才整体更新；\signal{valid_reg} 对应有效信号 \signal{valid}。前一组八位寄存器用于接收缓存，后一组用于保持输出结果。
+
+上述输出控制同时作用于数据提交与有效信号生成，使外部模块只在一个完整字节接收并通过停止位检查后更新显示。\par
